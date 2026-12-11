@@ -147,13 +147,41 @@ export async function relayDiscordToStoat(
   stoatClient: StoatClient,
   store: Store
 ): Promise<void> {
-  if (!message.content && message.attachments.size === 0) return;
-
+  // if (!message.content && message.attachments.size === 0) return;
+  if (!message.content && message.attachments.size === 0 && message.embeds.length === 0) return;
+  
   // Build content
   let content = message.content
     ? discordToRevolt(message.content)
     : "";
+  // Extract Discord embeds (e.g., MonitoRSS, FreeStuff, EpicFreeGames)
+  if (message.embeds.length > 0) {
+    const embedBlocks = message.embeds
+      .map((embed) => {
+        const lines: string[] = [];
+        if (embed.title) {
+          lines.push(embed.url ? `**[${embed.title}](${embed.url})**` : `**${embed.title}**`);
+        } else if (embed.url) {
+          lines.push(embed.url);
+        }
+        if (embed.description) {
+          lines.push(discordToRevolt(embed.description));
+        }
+        for (const field of embed.fields ?? []) {
+          lines.push(`**${field.name}:** ${discordToRevolt(field.value)}`);
+        }
+        const imageUrl = embed.image?.url || embed.thumbnail?.url;
+        if (imageUrl) {
+          lines.push(imageUrl);
+        }
+        return lines.join("\n");
+      })
+      .filter(Boolean);
 
+    if (embedBlocks.length > 0) {
+      content = [content, ...embedBlocks].filter(Boolean).join("\n\n");
+    }
+  }
   // Re-host Discord attachments to Stoat Autumn CDN
   const autumnIds: string[] = [];
   for (const attachment of message.attachments.values()) {
