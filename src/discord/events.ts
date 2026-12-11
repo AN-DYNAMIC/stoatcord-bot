@@ -85,8 +85,15 @@ export function registerDiscordEvents(
   // --- Message bridging (Discord → Stoat) ---
   client.on(Events.MessageCreate, async (message: DiscordMessage) => {
     // Ignore bots and system messages to prevent loops
-    if (message.author.bot || message.system) return;
-
+    // if (message.author.bot || message.system) return;
+    if (message.system) return;
+    // Ignore our own bot messages to prevent loops
+    if (message.author.id === client.user?.id) return;
+    // Ignore messages from our own Stoat->Discord bridge webhooks
+    if (message.webhookId) {
+      const wh = await message.fetchWebhook().catch(() => null);
+      if (!wh || wh.owner?.id === client.user?.id) return;
+    }
     const link = store.getChannelByDiscordId(message.channelId);
     if (!link) return; // not a linked channel
 
@@ -102,8 +109,9 @@ export function registerDiscordEvents(
     // Partial messages need fetching; skip if no content change
     if (!newMessage.content) return;
     // Ignore bot edits to prevent loops
-    if (newMessage.author?.bot) return;
-
+    // if (newMessage.author?.bot) return;
+    // Ignore our own bot/webhook edits to prevent loops
+    if (newMessage.author?.id === client.user?.id || newMessage.webhookId) return;
     const link = store.getChannelByDiscordId(newMessage.channelId);
     if (!link) return;
 
